@@ -7,6 +7,7 @@ from mcpforge.harness import (
     SchemaValidationError,
     ServerSchemaReport,
     ToolCallOutcome,
+    avalidate_server_schemas,
     validate_server_schemas,
 )
 from mcpforge.inspector import (
@@ -36,6 +37,7 @@ __all__ = [
     "ServerSchemaReport",
     "ToolCallOutcome",
     "__version__",
+    "avalidate_server_schemas",
     "load_server_object",
     "scaffold_project",
     "validate_server_schemas",

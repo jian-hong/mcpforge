@@ -12,7 +12,6 @@ from typing import Any, TextIO
 import anyio
 
 from mcpforge import __version__
-from mcpforge.examples.sqlite_server import seed_toy_sqlite_db
 from mcpforge.harness import validate_server_schemas
 from mcpforge.inspector import InspectorReport, InspectorSession, JsonRpcFrame, load_server_object
 from mcpforge.scaffold import ScaffoldConfig, scaffold_project
@@ -333,6 +332,8 @@ def _handle_check(args: argparse.Namespace, out: TextIO) -> int:
 
 
 def _handle_demo_db(args: argparse.Namespace, out: TextIO) -> int:
+    from mcpforge.examples.sqlite_server import seed_toy_sqlite_db
+
     created = seed_toy_sqlite_db(args.path, overwrite=not args.no_overwrite)
     out.write(f"Created toy SQLite database at {created}\n")
     out.write(

@@ -1,33 +1,52 @@
 # Contributing to mcpforge
 
-Thank you for your interest in improving `mcpforge`!
+Thank you for helping improve `mcpforge`. Maintainer: **Jian Hong (Gerald) Oo**.
 
 ## Development Setup
 
-Clone the repository and install editable development dependencies in Python 3.11+:
-
 ```bash
+git clone https://github.com/jian-hong/mcpforge.git
+cd mcpforge
 python3 -m venv .venv
 source .venv/bin/activate
-pip install --upgrade pip
 pip install -e ".[dev]"
 ```
 
-## Running Quality Checks
-
-Before opening a pull request, run both the linter and test suite locally:
+## Quality Gates (required before opening a PR)
 
 ```bash
-ruff check src tests scripts
+ruff check src tests scripts benchmarks
+ruff format --check src tests scripts benchmarks
+mypy src/mcpforge
+pyright src/mcpforge
 pytest -v
+bash scripts/smoke_readme_quickstart.sh
+python -m build
 ```
 
-All tests must pass offline without external network access, paid hardware, or API keys.
+CI enforces **>= 80% coverage** on `src/mcpforge` (examples package omitted from the coverage denominator; example behavior is still tested).
+
+## Benchmarks and README Metrics
+
+If you change performance-sensitive code paths, refresh committed benchmarks:
+
+```bash
+python benchmarks/run_microbench.py \
+  --runner-note "ubuntu-latest GitHub Actions runner" \
+  --output benchmarks/results/microbench.json
+python benchmarks/render_chart.py
+```
+
+Do not hand-edit README performance or coverage numbers. `tests/test_docs_hygiene.py` asserts README values match `benchmarks/results/microbench.json`.
 
 ## Guidelines
 
-1. **Keep dependencies minimal**: stick to the pinned `mcp` SDK, `pydantic`, `httpx`, and the Python standard library unless there is a compelling reason otherwise.
-2. **Security by default**: example servers and helpers must enforce explicit boundaries (sandboxed paths, read-only SQLite authorizers, SSRF host checks, bounded output sizes). Never commit secrets, tokens, or private data.
-3. **Test new behavior**: include unit tests using `ForgeTestHarness` and, for transport/CLI changes, integration tests using `InspectorSession`.
-4. **Plain ASCII punctuation in docs**: use standard hyphens (`-` or `--`) instead of em dashes in Markdown files (`tests/test_docs_hygiene.py` enforces this check in CI).
-5. **Focused commits**: make clear, logical commits describing why the change exists.
+1. Keep changes focused and tested (`ForgeTestHarness`, `InspectorSession`, golden transcripts).
+2. No secrets, API keys, or customer data in commits.
+3. Use plain ASCII punctuation in docs (no em dashes).
+4. Match existing style (`ruff`, type hints, pydantic models).
+5. Update `CHANGELOG.md` for user-visible changes.
+
+## Good First Issues
+
+Look for [`good first issue`](https://github.com/jian-hong/mcpforge/labels/good%20first%20issue) and [`help wanted`](https://github.com/jian-hong/mcpforge/labels/help%20wanted) on the issue tracker.

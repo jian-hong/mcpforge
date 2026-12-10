@@ -29,6 +29,8 @@ def test_scaffold_creates_complete_project_layout(tmp_path: Path) -> None:
         "pyproject.toml",
         "README.md",
         ".gitignore",
+        ".cursor/mcp.json",
+        ".vscode/launch.json",
         "src/billing_notes/__init__.py",
         "src/billing_notes/tools.py",
         "src/billing_notes/resources.py",
@@ -43,9 +45,7 @@ def test_scaffold_creates_complete_project_layout(tmp_path: Path) -> None:
 
 
 def test_scaffolded_server_loads_and_passes_schema_validation(tmp_path: Path) -> None:
-    result = scaffold_project(
-        ScaffoldConfig(project_name="ops-helper", output_dir=tmp_path)
-    )
+    result = scaffold_project(ScaffoldConfig(project_name="ops-helper", output_dir=tmp_path))
     server_py = result.project_dir / "src" / "ops_helper" / "server.py"
     server = load_server_object(str(server_py))
 
@@ -58,13 +58,13 @@ def test_scaffolded_server_loads_and_passes_schema_validation(tmp_path: Path) ->
 
     harness = ForgeTestHarness(server)
     ping = harness.call_tool("ping", {"message": "alive"}).assert_ok()
-    assert ping.json() == {"server": "ops-helper", "reply": "alive"}
+    assert ping.data() == {"server": "ops-helper", "reply": "alive"}
 
     stats = harness.call_tool("word_stats", {"text": "alpha beta\ngamma"}).assert_ok()
-    assert stats.json() == {"lines": 2, "words": 3, "chars": 16}
+    assert stats.data() == {"lines": 2, "words": 3, "chars": 16}
 
     manifest = harness.read_resource("config://ops-helper/manifest")
-    assert manifest.json()["name"] == "ops-helper"
+    assert manifest.data()["name"] == "ops-helper"
 
     note = harness.read_resource("notes://ops-helper/testing")
     assert "ForgeTestHarness" in note.text

@@ -1,0 +1,8 @@
+{
+  "include": ["src/mcpforge"],
+  "exclude": ["tests", "benchmarks"],
+  "pythonVersion": "3.11",
+  "typeCheckingMode": "basic",
+  "reportMissingImports": false,
+  "reportMissingTypeStubs": false
+}

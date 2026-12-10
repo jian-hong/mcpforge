@@ -15,6 +15,7 @@ from mcpforge import __version__
 from mcpforge.harness import validate_server_schemas
 from mcpforge.inspector import InspectorReport, InspectorSession, JsonRpcFrame, load_server_object
 from mcpforge.scaffold import ScaffoldConfig, scaffold_project
+from mcpforge.transcript import assert_transcript_matches, save_golden_transcript
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -117,6 +118,18 @@ def build_parser() -> argparse.ArgumentParser:
         dest="json_output",
         action="store_true",
         help="Emit the complete inspection report + JSON-RPC trace as a single JSON document.",
+    )
+    inspect_parser.add_argument(
+        "--golden-save",
+        type=Path,
+        metavar="PATH",
+        help="Write a golden JSON-RPC transcript fixture from this inspect run.",
+    )
+    inspect_parser.add_argument(
+        "--golden-assert",
+        type=Path,
+        metavar="PATH",
+        help="Assert this inspect run matches a golden JSON-RPC transcript fixture.",
     )
 
     # mcpforge check
@@ -257,6 +270,13 @@ def _handle_inspect(args: argparse.Namespace, out: TextIO) -> int:
 
     report = anyio.run(lambda: _run_inspect_async(args, live_frame_printer=_print_frame))
 
+    if args.golden_save:
+        save_golden_transcript(args.golden_save, report)
+        if not args.json_output:
+            out.write(f"Saved golden transcript to {args.golden_save}\n")
+    if args.golden_assert:
+        assert_transcript_matches(args.golden_assert, report)
+
     if args.json_output:
         out.write(json.dumps(report.model_dump(), indent=2) + "\n")
     else:
@@ -274,8 +294,7 @@ def _render_human_report(report: InspectorReport, *, out: TextIO) -> None:
             req = set(tool["inputSchema"].get("required", []))
             props = tool["inputSchema"].get("properties", {})
             sig_parts = [
-                f"{k}{'' if k in req else '?'}: {v.get('type', 'any')}"
-                for k, v in props.items()
+                f"{k}{'' if k in req else '?'}: {v.get('type', 'any')}" for k, v in props.items()
             ]
             sig = ", ".join(sig_parts)
             desc = f" - {tool['description']}" if tool["description"] else ""
@@ -338,8 +357,8 @@ def _handle_demo_db(args: argparse.Namespace, out: TextIO) -> int:
     out.write(f"Created toy SQLite database at {created}\n")
     out.write(
         "Try inspecting it over stdio:\n"
-        f"  mcpforge inspect --stdio \"{sys.executable} -m mcpforge.examples.sqlite_server "
-        f"--db {created}\" --list-tools\n"
+        f'  mcpforge inspect --stdio "{sys.executable} -m mcpforge.examples.sqlite_server '
+        f'--db {created}" --list-tools\n'
     )
     return 0
 

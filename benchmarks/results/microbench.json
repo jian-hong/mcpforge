@@ -1,0 +1,17 @@
+{
+  "command": "python benchmarks/run_microbench.py --runner-note 'ubuntu-latest GitHub Actions runner' --output benchmarks/results/microbench.json",
+  "environment": {
+    "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+    "processor": "x86_64",
+    "python_version": "3.12.3"
+  },
+  "metrics": {
+    "coverage_percent": 87.46,
+    "harness_tool_call_median_ms": 0.339,
+    "inspect_roundtrip_median_ms": 2.406,
+    "pytest_test_count": 67,
+    "scaffold_median_ms": 0.388
+  },
+  "recorded_at": "2026-12-10",
+  "runner_note": "ubuntu-latest GitHub Actions runner"
+}

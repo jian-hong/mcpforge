@@ -54,7 +54,7 @@ class ToolCallOutcome(BaseModel):
         """Concatenated text blocks returned by the tool."""
         return "\n".join(self.texts)
 
-    def json(self) -> Any:
+    def data(self) -> Any:
         """Return structured dict output if available, otherwise parse JSON text output."""
         if self.structured is not None:
             if set(self.structured.keys()) == {"result"} and self.texts:
@@ -92,7 +92,7 @@ class ResourceReadOutcome(BaseModel):
                 parts.append(chunk)
         return "\n".join(parts)
 
-    def json(self) -> Any:
+    def data(self) -> Any:
         """Parse the resource text as JSON."""
         return json.loads(self.text)
 
@@ -142,9 +142,7 @@ async def avalidate_server_schemas(
     seen_tools: set[str] = set()
     for tool in tools:
         if not _TOOL_NAME_RE.match(tool.name):
-            errors.append(
-                f"Tool name {tool.name!r} does not match '^[a-zA-Z0-9_-]{{1,64}}$'."
-            )
+            errors.append(f"Tool name {tool.name!r} does not match '^[a-zA-Z0-9_-]{{1,64}}$'.")
         if tool.name in seen_tools:
             errors.append(f"Duplicate tool name: {tool.name!r}.")
         seen_tools.add(tool.name)
@@ -252,9 +250,7 @@ class ForgeTestHarness:
         try:
             validated = arg_model.model_validate(payload)
         except ValidationError as exc:
-            raise SchemaValidationError(
-                f"Invalid arguments for tool {name!r}: {exc}"
-            ) from exc
+            raise SchemaValidationError(f"Invalid arguments for tool {name!r}: {exc}") from exc
         return validated.model_dump()
 
     async def acall_tool(
@@ -287,15 +283,9 @@ class ForgeTestHarness:
             )
 
         assert isinstance(raw, CallToolResult)
-        texts = [
-            block.text
-            for block in raw.content
-            if isinstance(block, TextContent)
-        ]
+        texts = [block.text for block in raw.content if isinstance(block, TextContent)]
         structured = (
-            dict(raw.structured_content)
-            if isinstance(raw.structured_content, dict)
-            else None
+            dict(raw.structured_content) if isinstance(raw.structured_content, dict) else None
         )
         outcome = ToolCallOutcome(
             tool_name=name,
@@ -315,9 +305,7 @@ class ForgeTestHarness:
         raise_on_error: bool = False,
     ) -> ToolCallOutcome:
         """Synchronously invoke a tool directly on the server."""
-        return _run_sync(
-            lambda: self.acall_tool(name, arguments, raise_on_error=raise_on_error)
-        )
+        return _run_sync(lambda: self.acall_tool(name, arguments, raise_on_error=raise_on_error))
 
     async def alist_resources(self) -> list[Resource]:
         """List static resources registered on the server."""

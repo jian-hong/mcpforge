@@ -10,7 +10,7 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
 authors = [
-    { name = "Jian Hong", email = "112492415+jian-hong@users.noreply.github.com" },
+    { name = "Jian Hong (Gerald) Oo", email = "112492415+jian-hong@users.noreply.github.com" },
 ]
 keywords = ["mcp", "model-context-protocol", "agents", "cli", "testing", "json-rpc"]
 classifiers = [
@@ -32,8 +32,13 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "build>=1.0",
+    "matplotlib>=3.8",
+    "mypy>=1.10",
+    "pyright>=1.1",
     "pytest>=8.0",
     "pytest-asyncio>=0.24",
+    "pytest-cov>=5.0",
     "ruff>=0.9",
 ]
 
@@ -44,6 +49,7 @@ mcpforge = "mcpforge.cli:main"
 Homepage = "https://github.com/jian-hong/mcpforge"
 Repository = "https://github.com/jian-hong/mcpforge"
 Issues = "https://github.com/jian-hong/mcpforge/issues"
+Documentation = "https://github.com/jian-hong/mcpforge#readme"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -52,12 +58,24 @@ where = ["src"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "-ra -q"
+addopts = "-ra -q --cov=mcpforge --cov-report=term-missing --cov-fail-under=80"
+
+[tool.coverage.run]
+branch = true
+source = ["mcpforge"]
+omit = ["src/mcpforge/examples/*"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]
 
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["src", "tests", "scripts"]
+src = ["src", "tests", "scripts", "benchmarks"]
 
 [tool.ruff.lint]
 select = [
@@ -70,3 +88,16 @@ select = [
     "RUF",
 ]
 ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"benchmarks/run_microbench.py" = ["E402"]
+
+[tool.mypy]
+python_version = "3.11"
+packages = ["mcpforge"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+check_untyped_defs = true
+disallow_untyped_defs = false

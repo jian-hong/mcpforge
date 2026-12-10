@@ -86,7 +86,7 @@ def test_filesystem_server_rejects_binary_files_and_truncates_large_text(tmp_pat
     long_res = harness.call_tool(
         "read_text_file", {"path": "long.txt", "max_chars": 40}
     ).assert_ok()
-    payload = long_res.json()
+    payload = long_res.data()
     assert payload["truncated"] is True
     assert len(payload["content"]) == 40
 
@@ -154,7 +154,7 @@ def test_sqlite_server_blocks_all_write_and_ddl_statements(
     attempt = harness.call_tool("query_readonly", {"sql": forbidden_sql})
     assert attempt.is_error
 
-    after = harness.call_tool("list_tables").assert_ok().json()
+    after = harness.call_tool("list_tables").assert_ok().data()
     counts = {t["name"]: t["row_count"] for t in after["tables"]}
     assert counts == {"customers": 4, "orders": 7, "products": 5}
 
@@ -217,7 +217,9 @@ async def test_http_fetch_server_get_html_stripping_and_head_with_mock_transport
         assert capped["structuredContent"]["truncated"] is True
         assert len(capped["structuredContent"]["body"]) == 250
 
-        head_res = await session.call_tool("fetch_headers", {"url": "https://docs.example.org/page"})
+        head_res = await session.call_tool(
+            "fetch_headers", {"url": "https://docs.example.org/page"}
+        )
         assert head_res["structuredContent"]["status_code"] == 200
         assert head_res["structuredContent"]["headers"]["x-demo"] == "ok"
 
@@ -257,7 +259,7 @@ def test_http_fetch_server_enforces_allowed_hosts_allowlist() -> None:
     )
 
     ok_res = harness.call_tool("fetch_url", {"url": "https://api.example.org/v1"}).assert_ok()
-    assert ok_res.json()["body"] == "allowed-payload"
+    assert ok_res.data()["body"] == "allowed-payload"
 
     denied = harness.call_tool("fetch_url", {"url": "https://other.example.org/v1"})
     assert denied.is_error

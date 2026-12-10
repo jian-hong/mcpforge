@@ -162,7 +162,7 @@ def register_tools(mcp: MCPServer) -> None:
         ("cat myserver/src/myserver/tools.py", step2_body, 1600),
         (
             "mcpforge inspect src/myserver/server.py --call slugify "
-            "--args '{\"title\": \"Ship MCP Servers Faster\"}'",
+            '--args \'{"title": "Ship MCP Servers Faster"}\'',
             step3_body,
             2800,
         ),

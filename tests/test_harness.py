@@ -53,10 +53,10 @@ def test_harness_lists_and_calls_sync_and_async_tools() -> None:
     assert harness.tool_names() == ["multiply", "upper_echo"]
 
     mult = harness.call_tool("multiply", {"a": 7, "b": 6}).assert_ok()
-    assert mult.json() == {"product": 42}
+    assert mult.data() == {"product": 42}
 
     default_b = harness.call_tool("multiply", {"a": 9}).assert_ok()
-    assert default_b.json() == {"product": 18}
+    assert default_b.data() == {"product": 18}
 
     echo = harness.call_tool("upper_echo", {"text": "forge"}).assert_ok()
     assert echo.text == "FORGE"
@@ -127,7 +127,7 @@ def test_harness_reads_static_resources_and_uri_templates() -> None:
     assert static_res.mime_type == "text/plain"
 
     templated = harness.read_resource("mem://users/42")
-    assert templated.json() == {"id": "42", "role": "maintainer"}
+    assert templated.data() == {"id": "42", "role": "maintainer"}
 
     with pytest.raises(ResourceNotFoundError):
         harness.read_resource("mem://users/999")
@@ -149,7 +149,7 @@ async def test_async_harness_methods_inside_event_loop() -> None:
     assert len(tools) == 2
 
     res = await harness.acall_tool("multiply", {"a": 4, "b": 5})
-    assert res.json() == {"product": 20}
+    assert res.data() == {"product": 20}
 
     with pytest.raises(RuntimeError, match="Synchronous ForgeTestHarness methods"):
         harness.call_tool("multiply", {"a": 1, "b": 2})

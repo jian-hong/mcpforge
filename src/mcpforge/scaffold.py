@@ -90,6 +90,8 @@ def scaffold_project(config: ScaffoldConfig) -> ScaffoldResult:
         f"src/{pkg}/prompts.py": _render_prompts(slug=slug),
         f"src/{pkg}/server.py": _render_server(slug=slug, pkg=pkg, description=config.description),
         "tests/test_server.py": _render_tests(slug=slug, pkg=pkg),
+        ".vscode/launch.json": _render_vscode_launch(slug=slug, pkg=pkg),
+        ".cursor/mcp.json": _render_cursor_mcp(slug=slug, pkg=pkg),
     }
 
     created: list[Path] = []
@@ -330,6 +332,35 @@ if __name__ == "__main__":
 '''
 
 
+def _render_cursor_mcp(*, slug: str, pkg: str) -> str:
+    return f"""{{
+  "mcpServers": {{
+    "{slug}": {{
+      "command": "{slug}",
+      "args": []
+    }}
+  }}
+}}
+"""
+
+
+def _render_vscode_launch(*, slug: str, pkg: str) -> str:
+    return f"""{{
+  "version": "0.2.0",
+  "configurations": [
+    {{
+      "name": "Debug {slug} (stdio MCP)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "{pkg}.server",
+      "console": "integratedTerminal",
+      "cwd": "${{workspaceFolder}}"
+    }}
+  ]
+}}
+"""
+
+
 def _render_tests(*, slug: str, pkg: str) -> str:
     return f'''"""Unit tests for {slug} using mcpforge's ForgeTestHarness."""
 
@@ -351,11 +382,11 @@ def test_ping_and_word_stats_tools() -> None:
 
     ping_res = harness.call_tool("ping", {{"message": "ready"}})
     assert not ping_res.is_error
-    assert ping_res.json() == {{"server": "{slug}", "reply": "ready"}}
+    assert ping_res.data() == {{"server": "{slug}", "reply": "ready"}}
 
     stats_res = harness.call_tool("word_stats", {{"text": "one two\\nthree"}})
     assert not stats_res.is_error
-    assert stats_res.json() == {{"lines": 2, "words": 3, "chars": 13}}
+    assert stats_res.data() == {{"lines": 2, "words": 3, "chars": 13}}
 
 
 def test_resources_and_prompts() -> None:

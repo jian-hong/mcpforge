@@ -1,24 +1,22 @@
 # mcpforge
 
 [![CI](https://github.com/jian-hong/mcpforge/actions/workflows/ci.yml/badge.svg)](https://github.com/jian-hong/mcpforge/actions/workflows/ci.yml)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 
-A toolkit to scaffold, test and ship Model Context Protocol (MCP) servers in Python.
+A toolkit to scaffold, test, and ship Model Context Protocol (MCP) servers in Python.
 
-![mcpforge demo: scaffold, implement tool, inspect JSON-RPC traffic](assets/demo.gif)
+![mcpforge demo: scaffold a server and inspect a tool over JSON-RPC](assets/demo.gif)
 
-## Features
+**Maintainer:** Jian Hong (Gerald) Oo
 
-- **Project Scaffolder (`mcpforge new`)**: Generate a typed Python MCP server package (`tools.py`, `resources.py`, `prompts.py`, `server.py`, `pyproject.toml`, and passing `pytest` suite) in one command.
-- **Local JSON-RPC Inspector (`mcpforge inspect`)**: Connect to any in-process or `stdio` MCP server, list tools/resources/prompts, invoke handlers, and print directional JSON-RPC 2.0 wire frames (`-->` and `<--`).
-- **Zero-Client Unit Test Harness (`ForgeTestHarness`)**: Validate tool JSON Schemas, argument Pydantic models, resources, URI templates, and prompt outputs directly in `pytest` without spinning up an external client.
-- **Reference Example Servers**:
-  - `mcpforge.examples.filesystem_server` -- read-only directory listing, UTF-8 file reading, and regex search confined to an explicit sandbox root.
-  - `mcpforge.examples.sqlite_server` -- read-only SQLite inspector backed by `mode=ro`, `PRAGMA query_only = ON`, and an engine-level `sqlite3` authorizer.
-  - `mcpforge.examples.http_fetch_server` -- HTTP `GET`/`HEAD` fetcher with SSRF private-IP blocking, response byte caps, and optional HTML-to-text extraction.
+## Why
 
-## Install
+Building MCP servers in Python is easy to start and hard to harden: tool schemas drift, JSON-RPC regressions slip in, and most teams only catch breakage after wiring a desktop client. `mcpforge` gives you a repeatable scaffold, offline unit-test harness, local JSON-RPC inspector, and golden transcript fixtures so you can ship stdio servers with confidence before touching Claude Desktop or Cursor.
 
-Requires **Python 3.11+** and pins the official MCP Python SDK (`mcp==2.3.0`).
+## 60-second quickstart
+
+Copy-paste this block exactly (also exercised by CI via `scripts/smoke_readme_quickstart.sh`):
 
 ```bash
 git clone https://github.com/jian-hong/mcpforge.git
@@ -26,184 +24,118 @@ cd mcpforge
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
+mcpforge new quick-srv -o /tmp
+mcpforge check /tmp/quick-srv/src/quick_srv/server.py
+mcpforge inspect /tmp/quick-srv/src/quick_srv/server.py \
+  --call ping \
+  --args '{"message":"ok"}' \
+  --no-trace
 ```
 
-## Quickstart
+## Features
 
-### 1. Scaffold a New Server
+- **`mcpforge new`**: Cookiecutter-style MCP server projects with tools, resources, prompts, tests, `.vscode/launch.json`, and `.cursor/mcp.json` stubs.
+- **`mcpforge inspect`**: List or call tools/resources/prompts and print directional JSON-RPC 2.0 frames (`-->` / `<--`), including stdio child processes via `--stdio`.
+- **`ForgeTestHarness`**: Call tools and validate Pydantic argument schemas without a full MCP client.
+- **Golden transcripts**: Save and assert JSON-RPC wire snapshots with `--golden-save` / `--golden-assert` (offline regression tests).
+- **Reference servers**: Read-only filesystem, SQLite query (toy DB + authorizer), and HTTP fetch (SSRF guards) under `mcpforge.examples`.
+- **Pinned SDK**: `mcp==2.3.0` for reproducible local and CI behavior.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Dev["Developer workflow"]
+    CLI["mcpforge CLI"]
+    Harness["ForgeTestHarness"]
+    Golden["Golden transcripts"]
+  end
+  subgraph Server["Your MCP server"]
+    Tools["@mcp.tool handlers"]
+    Resources["@mcp.resource handlers"]
+    Prompts["@mcp.prompt templates"]
+    MCPServer["MCPServer (mcp 2.3)"]
+    Tools --> MCPServer
+    Resources --> MCPServer
+    Prompts --> MCPServer
+  end
+  subgraph Transport["Transports"]
+    Stdio["stdio subprocess"]
+    Memory["in-memory JSON-RPC"]
+  end
+  CLI -->|"scaffold / check"| Server
+  CLI -->|"inspect"| Memory
+  CLI -->|"inspect --stdio"| Stdio
+  Stdio --> MCPServer
+  Memory --> MCPServer
+  Harness -->|"direct calls"| MCPServer
+  Golden -->|"compare frames"| CLI
+```
+
+## Benchmarks and project metrics
+
+Measured offline on **2026-12-10** with:
 
 ```bash
-mcpforge new myserver
-cd myserver
+python benchmarks/run_microbench.py \
+  --runner-note "ubuntu-latest GitHub Actions runner" \
+  --output benchmarks/results/microbench.json
+python benchmarks/render_chart.py
 ```
 
-This creates:
+| Metric | Value | Source field |
+| --- | ---: | --- |
+| Scaffold project (median) | **0.388 ms** | `metrics.scaffold_median_ms` |
+| Harness tool call (median) | **0.339 ms** | `metrics.harness_tool_call_median_ms` |
+| Inspector round-trip (median) | **2.406 ms** | `metrics.inspect_roundtrip_median_ms` |
+| Pytest test count | **67** | `metrics.pytest_test_count` |
+| Line coverage (`src/mcpforge`, examples omitted) | **87.46%** | `metrics.coverage_percent` |
 
-```text
-myserver/
-  pyproject.toml
-  README.md
-  src/myserver/
-    __init__.py
-    tools.py        # @mcp.tool() handlers
-    resources.py    # @mcp.resource() static + URI template handlers
-    prompts.py      # @mcp.prompt() templates
-    server.py       # MCPServer entrypoint (stdio)
-  tests/
-    test_server.py  # ForgeTestHarness unit tests
-```
+Raw JSON: [`benchmarks/results/microbench.json`](benchmarks/results/microbench.json)  
+Chart rendered from that file: [`docs/images/microbench_latency.png`](docs/images/microbench_latency.png)
 
-### 2. Implement a Tool and Validate Schemas
+![Offline microbenchmark medians](docs/images/microbench_latency.png)
 
-Add a typed tool to `src/myserver/tools.py`:
+## Comparison (honest)
 
-```python
-import re
-from mcp.server.mcpserver import MCPServer
+| Approach | Scaffold | Offline tool tests | JSON-RPC wire trace | Golden transcript regression | Security-heavy examples |
+| --- | --- | --- | --- | --- | --- |
+| **mcpforge** | yes (`mcpforge new`) | yes (`ForgeTestHarness`) | yes (`mcpforge inspect`) | yes (`--golden-*`) | yes (RO filesystem / SQLite / HTTP) |
+| **Official `mcp` Python SDK only** | no (manual layout) | partial (in-process calls) | via external clients | no | bring your own |
+| **`mcp` CLI / desktop clients** | no | no | yes (client-side) | no | N/A |
+| **Ad-hoc pytest + subprocess** | custom | yes (if you build it) | manual | manual | custom |
 
+`mcpforge` is not a hosted registry or deployment platform. It focuses on local developer ergonomics, fast feedback, and safe reference patterns.
 
-def register_tools(mcp: MCPServer) -> None:
-    @mcp.tool()
-    def slugify(title: str) -> dict[str, str]:
-        """Convert a human-readable title into a URL-safe slug."""
-        slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
-        return {"title": title, "slug": slug}
-```
+## Roadmap
 
-Verify that every tool and prompt exposes a valid name, description, and JSON Schema:
+Planned work is tracked as open GitHub Issues (label: `enhancement`). See [`ROADMAP.md`](ROADMAP.md) for the full backlog, including items tagged **`good first issue`** and **`help wanted`**.
+
+## Contributing
+
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), and [`SECURITY.md`](SECURITY.md).
+
+**Good first issue call to action:** pick any open issue labeled [`good first issue`](https://github.com/jian-hong/mcpforge/labels/good%20first%20issue) or [`help wanted`](https://github.com/jian-hong/mcpforge/labels/help%20wanted), comment that you are taking it, and open a focused PR with tests.
+
+Local quality gate (matches CI):
 
 ```bash
-mcpforge check src/myserver/server.py
-```
-
-### 3. Unit-Test Without a Full Client
-
-`ForgeTestHarness` lets you test tools, resources, prompts, and input validation directly in `pytest`:
-
-```python
-from mcpforge import ForgeTestHarness
-from myserver.server import build_server
-
-
-def test_slugify_tool() -> None:
-    harness = ForgeTestHarness(build_server())
-    result = harness.call_tool("slugify", {"title": "Ship MCP Servers Faster"}).assert_ok()
-    assert result.json() == {
-        "title": "Ship MCP Servers Faster",
-        "slug": "ship-mcp-servers-faster",
-    }
-```
-
-### 4. Inspect Live JSON-RPC 2.0 Traffic
-
-Run `mcpforge inspect` against a Python server file/module or any `--stdio` command:
-
-```bash
-mcpforge inspect src/myserver/server.py --list-tools \
-  --call slugify --args '{"title": "Ship MCP Servers Faster"}'
-```
-
-Sample output:
-
-```text
-=== JSON-RPC Traffic ===
---> [01] client->server (+0.5 ms)
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "initialize", ...
-}
-...
---> [06] client->server (+2.1 ms)
-{
-  "jsonrpc": "2.0",
-  "id": 3,
-  "method": "tools/call",
-  "params": {
-    "name": "slugify",
-    "arguments": { "title": "Ship MCP Servers Faster" }
-  }
-}
-<-- [07] server->client (+3.4 ms)
-{
-  "jsonrpc": "2.0",
-  "id": 3,
-  "result": {
-    "isError": false,
-    "structuredContent": {
-      "title": "Ship MCP Servers Faster",
-      "slug": "ship-mcp-servers-faster"
-    }
-  }
-}
-```
-
-Pass `--no-trace` for summary-only output or `--json` for machine-readable reports.
-
-## Demo: Toy SQLite Database Server
-
-Generate the deterministic toy store SQLite database (`customers`, `products`, `orders`) and query it over real `stdio` JSON-RPC pipes:
-
-```bash
-# 1. Seed ./toy_store.db
-mcpforge demo-db toy_store.db
-
-# 2. List tables and run a JOIN aggregation query over stdio
-mcpforge inspect \
-  --stdio "python -m mcpforge.examples.sqlite_server --db toy_store.db" \
-  --list-tools \
-  --call query_readonly \
-  --args '{"sql": "SELECT c.name, SUM(o.quantity * p.unit_price_cents) AS spend_cents FROM orders o JOIN customers c ON c.id = o.customer_id JOIN products p ON p.id = o.product_id GROUP BY c.name ORDER BY spend_cents DESC", "limit": 3}'
-```
-
-Write attempts (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ATTACH`) are blocked at the SQLite engine layer via `mode=ro` URI connections, `PRAGMA query_only = ON`, and `sqlite3.Connection.set_authorizer`.
-
-### Other Built-in Example Servers
-
-```bash
-# Read-only filesystem server confined to ./docs
-mcpforge inspect \
-  --stdio "python -m mcpforge.examples.filesystem_server --root ./docs" \
-  --call list_directory --args '{"path": "."}'
-
-# HTTP fetch server with SSRF private-network blocking
-mcpforge inspect \
-  --stdio "python -m mcpforge.examples.http_fetch_server --timeout 10" \
-  --list-tools
-```
-
-## Registering with Cursor and Claude Desktop
-
-Add an entry to `.cursor/mcp.json` (Cursor) or `claude_desktop_config.json` (Claude Desktop):
-
-```json
-{
-  "mcpServers": {
-    "toy-sqlite": {
-      "command": "/ABSOLUTE/PATH/TO/.venv/bin/python",
-      "args": [
-        "-m",
-        "mcpforge.examples.sqlite_server",
-        "--db",
-        "/ABSOLUTE/PATH/TO/toy_store.db",
-        "--seed-demo"
-      ]
-    }
-  }
-}
-```
-
-See [docs/client-registration.md](docs/client-registration.md) for platform-specific config paths, `PYTHONPATH` tips, and `stdio` debugging steps.
-
-## Development and Testing
-
-```bash
-ruff check src tests scripts
+ruff check src tests scripts benchmarks
+ruff format --check src tests scripts benchmarks
+mypy src/mcpforge
 pytest -v
+bash scripts/smoke_readme_quickstart.sh
+python -m build
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor workflow and [ROADMAP.md](ROADMAP.md) for upcoming enhancements.
+## Client registration
+
+See [`docs/client-registration.md`](docs/client-registration.md) for Cursor and Claude Desktop stdio configuration.
 
 ## License
 
-[MIT](LICENSE)
+MIT. See [`LICENSE`](LICENSE).
+
+## Changelog
+
+See [`CHANGELOG.md`](CHANGELOG.md).

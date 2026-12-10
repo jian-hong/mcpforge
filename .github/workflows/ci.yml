@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   lint-and-test:
-    name: Python ${{ matrix.python-version }} (ruff + pytest)
+    name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -38,8 +38,32 @@ jobs:
         run: |
           python -c "import importlib.metadata as m; v = m.version('mcp'); assert v == '2.3.0', f'Expected mcp==2.3.0, got {v}'"
 
-      - name: Run ruff linter
-        run: ruff check src tests scripts
+      - name: Ruff lint
+        run: ruff check src tests scripts benchmarks
 
-      - name: Run pytest suite
-        run: pytest -v
+      - name: Ruff format check
+        run: ruff format --check src tests scripts benchmarks
+
+      - name: Mypy (src)
+        run: mypy src/mcpforge
+
+      - name: Pyright (src)
+        run: pyright src/mcpforge
+
+      - name: Pytest with coverage gate (>= 80%)
+        run: pytest -v --cov-report=xml
+
+      - name: Package build smoke test
+        run: python -m build
+
+      - name: README quickstart smoke test
+        run: bash scripts/smoke_readme_quickstart.sh
+
+      - name: Verify committed microbenchmark snapshot (latency tolerance)
+        if: matrix.python-version == '3.12'
+        run: |
+          python benchmarks/run_microbench.py \
+            --runner-note "ubuntu-latest GitHub Actions runner" \
+            --verify benchmarks/results/microbench.json \
+            --tolerance 0.5 \
+            --skip-coverage

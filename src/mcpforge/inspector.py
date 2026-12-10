@@ -11,7 +11,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from mcp import Client
 from mcp.client._memory import InMemoryTransport
@@ -429,4 +429,4 @@ class InspectorSession:
 
 def _as_transport(tracing: TracingTransport) -> Transport:
     """Satisfy static typing for `Client(transport)`."""
-    return tracing  # type: ignore[return-value]
+    return cast(Transport, tracing)

@@ -74,10 +74,7 @@ async def test_inspector_stdio_subprocess_roundtrip(tmp_path: Path) -> None:
     assert "read_text_file" in {t["name"] for t in tools}
     assert result["isError"] is False
     assert result["structuredContent"]["content"] == "stdio wire check\n"
-    assert any(
-        f.direction == "server->client" and "result" in f.payload
-        for f in session.frames
-    )
+    assert any(f.direction == "server->client" and "result" in f.payload for f in session.frames)
 
 
 def test_cli_inspect_json_report_and_trace_output(tmp_path: Path) -> None:

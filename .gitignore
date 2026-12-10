@@ -29,3 +29,6 @@ htmlcov/
 # OS / editor files
 .DS_Store
 Thumbs.db
+coverage.json
+dist/
+build/

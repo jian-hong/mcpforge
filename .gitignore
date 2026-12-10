@@ -1,0 +1,32 @@
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Packaging / build artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Coverage
+.coverage
+htmlcov/
+coverage.json
+
+# Demo / scratch artifacts
+*.sqlite3
+*.db
+!tests/fixtures/*.db
+
+# OS / editor files
+.DS_Store
+Thumbs.db

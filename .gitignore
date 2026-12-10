@@ -20,6 +20,7 @@ dist/
 # Coverage
 .coverage
 htmlcov/
+coverage.json
 
 # Demo / scratch artifacts
 *.sqlite3
@@ -29,6 +30,3 @@ htmlcov/
 # OS / editor files
 .DS_Store
 Thumbs.db
-coverage.json
-dist/
-build/

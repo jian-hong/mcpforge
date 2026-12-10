@@ -12,6 +12,7 @@ from typing import Any, TextIO
 import anyio
 
 from mcpforge import __version__
+from mcpforge.examples.sqlite_server import seed_toy_sqlite_db
 from mcpforge.harness import validate_server_schemas
 from mcpforge.inspector import InspectorReport, InspectorSession, JsonRpcFrame, load_server_object
 from mcpforge.scaffold import ScaffoldConfig, scaffold_project
@@ -127,6 +128,24 @@ def build_parser() -> argparse.ArgumentParser:
     check_parser.add_argument(
         "target",
         help="Python target (`path/to/server.py[:attr]` or `pkg.module[:attr]`).",
+    )
+
+    # mcpforge demo-db
+    db_parser = subparsers.add_parser(
+        "demo-db",
+        help="Create a deterministic toy SQLite database for the SQLite example server.",
+    )
+    db_parser.add_argument(
+        "path",
+        nargs="?",
+        type=Path,
+        default=Path("toy_store.db"),
+        help="Destination SQLite file path (default: ./toy_store.db).",
+    )
+    db_parser.add_argument(
+        "--no-overwrite",
+        action="store_true",
+        help="Fail if the target SQLite file already exists.",
     )
 
     return parser
@@ -313,6 +332,17 @@ def _handle_check(args: argparse.Namespace, out: TextIO) -> int:
     return 1
 
 
+def _handle_demo_db(args: argparse.Namespace, out: TextIO) -> int:
+    created = seed_toy_sqlite_db(args.path, overwrite=not args.no_overwrite)
+    out.write(f"Created toy SQLite database at {created}\n")
+    out.write(
+        "Try inspecting it over stdio:\n"
+        f"  mcpforge inspect --stdio \"{sys.executable} -m mcpforge.examples.sqlite_server "
+        f"--db {created}\" --list-tools\n"
+    )
+    return 0
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -331,6 +361,8 @@ def main(
             return _handle_inspect(args, out)
         if args.command == "check":
             return _handle_check(args, out)
+        if args.command == "demo-db":
+            return _handle_demo_db(args, out)
         parser.error(f"Unhandled command: {args.command}")
     except Exception as exc:
         err.write(f"mcpforge error: {exc}\n")

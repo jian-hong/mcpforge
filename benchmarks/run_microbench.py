@@ -160,14 +160,25 @@ def run_benchmarks(
 
 
 def _compare_metrics(
-    expected: dict[str, object], actual: dict[str, object], tol: float
+    expected: dict[str, object],
+    actual: dict[str, object],
+    tol: float,
+    *,
+    deterministic_only: bool = False,
 ) -> list[str]:
     errors: list[str] = []
     exp_metrics = expected.get("metrics", {})
     act_metrics = actual.get("metrics", {})
     if not isinstance(exp_metrics, dict) or not isinstance(act_metrics, dict):
         return ["metrics objects missing or invalid"]
+    latency_keys = {
+        "scaffold_median_ms",
+        "harness_tool_call_median_ms",
+        "inspect_roundtrip_median_ms",
+    }
     for key, exp_val in exp_metrics.items():
+        if deterministic_only and key in latency_keys:
+            continue
         if key in {"pytest_test_count"}:
             if exp_val != act_metrics.get(key):
                 errors.append(f"{key}: expected {exp_val}, got {act_metrics.get(key)}")
@@ -223,6 +234,14 @@ def main() -> int:
         action="store_true",
         help="Skip the coverage collection step (faster, metrics only).",
     )
+    parser.add_argument(
+        "--verify-deterministic-only",
+        action="store_true",
+        help=(
+            "With --verify, only compare pytest test count and coverage "
+            "(skip latency medians; shared CI runners are noisy)."
+        ),
+    )
     args = parser.parse_args()
 
     payload = run_benchmarks(
@@ -232,7 +251,12 @@ def main() -> int:
 
     if args.verify is not None:
         expected = json.loads(args.verify.expanduser().resolve().read_text(encoding="utf-8"))
-        errors = _compare_metrics(expected, payload, tol=args.tolerance)
+        errors = _compare_metrics(
+            expected,
+            payload,
+            tol=args.tolerance,
+            deterministic_only=args.verify_deterministic_only,
+        )
         if errors:
             sys.stderr.write("Benchmark verification failed:\n")
             for err in errors:

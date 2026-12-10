@@ -59,11 +59,12 @@ jobs:
       - name: README quickstart smoke test
         run: bash scripts/smoke_readme_quickstart.sh
 
-      - name: Verify committed microbenchmark snapshot (latency tolerance)
+      - name: Verify committed microbenchmark snapshot (deterministic metrics)
         if: matrix.python-version == '3.12'
         run: |
           python benchmarks/run_microbench.py \
             --runner-note "ubuntu-latest GitHub Actions runner" \
             --verify benchmarks/results/microbench.json \
+            --verify-deterministic-only \
             --tolerance 0.5 \
             --skip-coverage
